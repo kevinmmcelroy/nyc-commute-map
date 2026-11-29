@@ -1,0 +1,524 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Long Island Commute Map</title>
+<style>
+  :root {
+    --bg: #f5f4f0; --fg: #1d1f24; --muted: #5b5f68; --rule: #d9d6cc; --card: #fbfaf7;
+    --land: #e9e5d8; --edge: #b9b29c; --manh: #d8d2bf; --water: #dfe7ea;
+    --huge: #1d4ed8; --good: #15803d; --mid: #b45309; --far: #b91c1c;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #14161b; --fg: #eceae3; --muted: #a3a7b0; --rule: #2c2f37; --card: #1b1e25;
+      --land: #262a33; --edge: #444a57; --manh: #343a46; --water: #101318;
+      --huge: #60a5fa; --good: #4ade80; --mid: #fbbf24; --far: #f87171;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #14161b; --fg: #eceae3; --muted: #a3a7b0; --rule: #2c2f37; --card: #1b1e25;
+    --land: #262a33; --edge: #444a57; --manh: #343a46; --water: #101318;
+    --huge: #60a5fa; --good: #4ade80; --mid: #fbbf24; --far: #f87171;
+    color-scheme: dark;
+  }
+  html, body { margin: 0; background: var(--bg); color: var(--fg); }
+  body { font: 14px/1.5 "Inter", system-ui, sans-serif; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 1.25rem; }
+  h1 { font: 600 20px/1.2 "Space Grotesk", "Inter", system-ui, sans-serif; margin: 0 0 4px; }
+  .sub { color: var(--muted); margin: 0 0 14px; max-width: 65ch; }
+  .map-wrap { position: relative; border: 1px solid var(--rule); border-radius: 10px; padding: 8px; background: var(--water); }
+  svg { width: 100%; height: auto; display: block; }
+  .about summary { cursor: pointer; color: var(--huge); font-size: 13px; margin: 0 0 6px; }
+  .about .sub { margin-top: 6px; }
+  .all-towns { margin-top: 14px; }
+  .all-towns summary { cursor: pointer; color: var(--huge); font-size: 13px; margin-bottom: 6px; }
+  .detail { margin-top: 12px; background: var(--card); border: 1px solid var(--rule); border-radius: 10px; padding: 12px 14px; font-size: 14px; }
+  .detail[hidden] { display: none; }
+  .detail h2 { font: 600 16px/1.2 "Space Grotesk", "Inter", system-ui, sans-serif; margin: 0 0 8px; }
+  .detail dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 0; }
+  .detail dt { color: var(--muted); }
+  .detail dd { margin: 0; font-variant-numeric: tabular-nums; }
+  .pt { cursor: pointer; outline: none; }
+  .pt:focus-visible circle, .pt:hover circle { stroke: var(--fg); stroke-width: 2.5; }
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 10px 0 0; color: var(--muted); font-size: 12px; }
+  .legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: -1px; background: var(--c); }
+  .legend .sq::before { border-radius: 2px; background: var(--manh); }
+  .tip { position: absolute; pointer-events: none; background: var(--card); color: var(--fg); border: 1px solid var(--rule); border-radius: 8px; padding: 10px 12px; font-size: 12px; line-height: 1.45; width: 230px; box-shadow: 0 6px 18px rgba(0,0,0,.12); opacity: 0; transition: opacity .12s; z-index: 2; }
+  .tip.on { opacity: 1; }
+  .tip h2 { font: 600 14px/1.2 "Space Grotesk", "Inter", system-ui, sans-serif; margin: 0 0 6px; }
+  .tip dl { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; margin: 0; }
+  .tip dt { color: var(--muted); }
+  .tip dd { margin: 0; font-variant-numeric: tabular-nums; }
+  table { width: 100%; border-collapse: collapse; margin-top: 18px; font-size: 13px; }
+  th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--rule); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; }
+  td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .tag { display: inline-block; font-size: 11px; padding: 1px 7px; border-radius: 999px; border: 1px solid var(--rule); color: var(--muted); }
+  #rows tr td { transition: background-color .12s; }
+  #rows tr:hover td { background: var(--card); }
+  .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 8px; vertical-align: 0; }
+  .note { color: var(--muted); font-size: 12px; margin-top: 12px; max-width: 70ch; }
+  .wrap { overflow-x: auto; }
+  .hint { color: var(--muted); font-size: 12px; margin: 8px 0 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .k::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--c); margin-right: 4px; vertical-align: 0; }
+  .k + .k { margin-left: 6px; }
+  #map { touch-action: none; cursor: grab; user-select: none; }
+  #map.dragging { cursor: grabbing; }
+  #reset { position: absolute; top: 14px; right: 14px; z-index: 3; font: 12px/1 "Inter", system-ui, sans-serif; padding: 6px 10px; border-radius: 6px; border: 1px solid var(--rule); background: var(--card); color: var(--fg); cursor: pointer; }
+  #reset:focus-visible { outline: 2px solid var(--huge); outline-offset: 2px; }
+  .zoom { position: absolute; right: 14px; bottom: 14px; z-index: 3; display: flex; flex-direction: column; border: 1px solid var(--rule); border-radius: 8px; overflow: hidden; background: var(--card); }
+  .zoom button { font: 600 18px/1 "Inter", system-ui, sans-serif; width: 36px; height: 36px; border: 0; background: transparent; color: var(--fg); cursor: pointer; }
+  .zoom button + button { border-top: 1px solid var(--rule); }
+  .zoom button:focus-visible { outline: 2px solid var(--huge); outline-offset: -2px; }
+  .mode { position: absolute; top: 14px; left: 14px; z-index: 3; display: flex; border: 1px solid var(--rule); border-radius: 8px; overflow: hidden; background: var(--card); }
+  .mode button { font: 12px/1 "Inter", system-ui, sans-serif; padding: 8px 10px; border: 0; background: transparent; color: var(--fg); cursor: pointer; }
+  .mode button + button { border-left: 1px solid var(--rule); }
+  .mode button[aria-pressed="true"] { background: var(--huge); color: var(--bg); }
+  .mode button:focus-visible { outline: 2px solid var(--huge); outline-offset: -2px; }
+  .legend[hidden] { display: none; }
+
+  /* Phone layout: the comparison table becomes one card per town. */
+  @media (max-width: 600px) {
+    body { font-size: 15px; }
+    h1 { font-size: 19px; }
+    table, thead, tbody, tr, td { display: block; }
+    thead { display: none; }
+    table { margin-top: 14px; }
+    .wrap { overflow-x: visible; }
+    tr { border: 1px solid var(--rule); border-radius: 10px; padding: 8px 12px; margin-bottom: 10px; background: var(--card); }
+    td { border: 0; padding: 5px 0; display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+    td::before { content: attr(data-label); color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .05em; flex: 0 0 auto; }
+    td:first-child { display: block; padding-bottom: 6px; }
+    td:first-child::before { content: none; }
+    td.num { white-space: normal; }
+    .mode button, #reset { min-height: 36px; }
+    .zoom button { width: 44px; height: 44px; }
+    .tip { width: 200px; }
+    .pt text { display: none; }   /* phones: tap a dot for details; the table cards show every figure */
+  }
+</style>
+</head>
+<body>
+
+<h1>Long Island and the NY/CT options, measured to Huge</h1>
+<details class="about"><summary>About this map</summary><p class="sub">Office is 53 W 23rd St, Flatiron. Commute times are one-way, peak, door-to-desk. Hover or tab to a town for details. Long Island times are estimates from LIRR timetables as I know them, not verified. Boundaries are county outlines, simplified.</p></details>
+
+<div class="map-wrap" id="wrap">
+  <svg id="map" viewBox="0 0 920 540" role="img" aria-labelledby="map-title map-desc">
+    <title id="map-title">Map of Long Island, Westchester, Manhattan and Fairfield County</title>
+    <desc id="map-desc">Points show one-way peak commute estimates to Huge at 53 W 23rd St in Manhattan. Manhattan is shaded for reference. Westchester towns are north of the Bronx. Darien, New Canaan and Westport are in Fairfield County, Connecticut.</desc>
+  </svg>
+  <div class="tip" id="tip" role="status" aria-live="polite"></div>
+  <div class="mode" role="group" aria-label="Colour pins by">
+    <button id="m-commute" type="button" aria-pressed="true">Commute</button>
+    <button id="m-fit" type="button" aria-pressed="false">Life fit</button>
+  </div>
+  <button id="reset" type="button" aria-label="Reset map view">Reset view</button>
+  <div class="zoom" role="group" aria-label="Map zoom">
+    <button id="zin" type="button" aria-label="Zoom in">+</button>
+    <button id="zout" type="button" aria-label="Zoom out">&minus;</button>
+  </div>
+</div>
+<div class="legend" id="legend-commute">
+  <span style="--c: var(--good)">Under 50 min</span>
+  <span style="--c: var(--mid)">50-55 min</span>
+  <span style="--c: var(--far)">Over 55 min</span>
+  <span style="--c: var(--huge)">Huge office</span>
+  <span class="sq" style="--c: var(--manh)">Manhattan (reference)</span>
+</div>
+<div class="legend" id="legend-fit" hidden>
+  <span style="--c: var(--good)">Strong fit</span>
+  <span style="--c: var(--mid)">Mixed</span>
+  <span style="--c: var(--far)">Weak fit</span>
+  <span style="--c: var(--muted)">Not enough data</span>
+</div>
+<p class="hint">Tap a dot for details. <span class="k" style="--c: var(--good)">Under 50</span> <span class="k" style="--c: var(--mid)">50-55</span> <span class="k" style="--c: var(--far)">Over 55 min</span></p>
+<div class="detail" id="detail" hidden></div>
+
+<details class="all-towns" open>
+<summary>All towns</summary>
+<div class="wrap">
+<table>
+  <thead>
+    <tr><th>Town</th><th>Commute (est.)</th><th>4BR rent</th><th>Cost delta vs La Grange</th><th>School</th><th>Status</th></tr>
+  </thead>
+  <tbody id="rows"></tbody>
+</table>
+</div>
+</details>
+
+<p class="note">Long Island times are not verified against live LIRR timetables. The 23rd St connection assumes Penn Station to 23rd St on the 1 train, plus about 10 minutes door-to-desk. Cost deltas come from the contract-terms comparison. A + means the town costs more than La Grange per year; a minus would mean it costs less. Garden City, Manhasset and Great Neck use estimated $3,500/yr commute cost; Manhasset uses the 3BR range. Life fit scores school and neighborhood against La Grange (school tier 1-3, neighborhood 1-3, La Grange baseline 1 and 2) and adds a cost band. Long Island school tiers use national Niche ranks as a stand-in for state ranks. Neighborhood ratings for Long Island come from Walk Score, which measures walkability, not village character.</p>
+
+<script>
+// Pre-rendered county outlines (no network needed). PROJ maps lon/lat into this 920x440 frame.
+const PROJ = {"sc": 278.95294954137, "minlon": -74.46199140191402, "maxm": 45.91479588857273, "ox": 96.5483749650781, "oy": 62.0};
+const COUNTY_PATHS = {"36059": {"name": "Nassau", "d": "M365.9,288.2 L375.9,308.8 L383.9,361.7 L385.9,403.4 L348.9,413.8 L294.8,411.0 L289.8,398.3 L301.8,387.6 L301.8,361.4 L308.8,350.9 L289.8,333.5 L304.8,307.9 L315.8,312.6 L325.8,299.3 L346.9,290.8 L365.9,288.2Z"}, "36061": {"name": "Manhattan", "d": "M212.7,374.0 L218.7,367.1 L222.7,346.5 L229.7,333.8 L243.7,303.4 L251.7,306.6 L243.7,320.5 L249.7,335.1 L235.7,356.9 L232.7,367.1 L219.7,377.5 L212.7,374.0Z"}, "36103": {"name": "Suffolk", "d": "M773.4,165.2 L776.4,159.4 L803.4,152.4 L782.4,166.1 L773.4,165.2ZM743.4,223.4 L748.4,217.1 L759.4,222.2 L759.4,238.1 L753.4,226.9 L743.4,223.4ZM723.3,191.9 L739.3,186.8 L727.3,200.5 L723.3,191.9ZM385.9,403.4 L383.9,361.7 L375.9,308.8 L365.9,288.2 L368.9,279.7 L390.9,289.2 L392.9,276.2 L401.9,285.0 L422.0,287.6 L440.0,294.9 L463.0,286.0 L465.0,272.4 L482.0,269.8 L492.0,273.6 L567.1,272.7 L606.2,266.3 L620.2,260.6 L650.2,240.6 L659.2,227.9 L671.3,223.8 L684.3,207.8 L705.3,201.2 L717.3,201.8 L699.3,218.3 L690.3,220.3 L705.3,230.1 L710.3,244.1 L727.3,247.9 L738.3,240.0 L754.4,262.8 L769.4,257.4 L792.4,242.2 L794.4,233.3 L811.4,229.8 L823.5,233.6 L818.4,240.3 L751.4,270.1 L673.3,309.1 L623.2,328.8 L542.1,358.2 L489.0,382.9 L446.0,395.8 L418.9,399.6 L412.9,394.9 L385.9,403.4Z"}, "36119": {"name": "Westchester", "d": "M230.7,140.6 L352.9,124.0 L350.9,150.2 L369.9,181.1 L301.8,222.5 L321.8,254.9 L320.8,265.4 L313.8,278.7 L292.8,292.0 L290.8,305.3 L248.7,290.1 L254.7,260.9 L256.7,212.0 L244.7,184.0 L233.7,168.0 L240.7,152.1 L230.7,140.6Z"}, "09001": {"name": "Fairfield", "d": "M352.9,124.0 L356.9,64.2 L359.9,12.0 L365.9,22.6 L379.9,65.8 L380.9,77.4 L396.9,68.7 L399.9,78.3 L417.9,86.0 L452.0,108.4 L472.0,136.8 L485.0,148.3 L474.0,174.7 L470.0,193.5 L474.0,197.3 L468.0,205.3 L455.0,198.0 L431.0,216.4 L424.0,212.3 L400.9,221.2 L405.9,228.2 L395.9,238.4 L366.9,241.9 L344.9,259.0 L335.8,254.3 L320.8,265.4 L321.8,254.9 L301.8,222.5 L369.9,181.1 L350.9,150.2 L352.9,124.0Z"}, "34013": {"name": "Essex NJ", "d": "M149.6,297.7 L188.7,326.2 L184.7,338.6 L178.7,352.8 L191.7,355.0 L193.7,369.3 L187.7,379.7 L166.6,373.7 L163.6,367.7 L145.6,362.3 L134.6,364.2 L121.6,355.7 L122.6,336.1 L131.6,328.5 L134.6,293.6 L149.6,297.7Z"}, "34017": {"name": "Hudson NJ", "d": "M184.7,338.6 L197.7,342.4 L220.7,325.0 L229.7,333.8 L222.7,346.5 L218.7,367.1 L212.7,374.0 L205.7,384.8 L180.7,390.8 L187.7,379.7 L193.7,369.3 L191.7,355.0 L178.7,352.8 L184.7,338.6Z"}, "36047": {"name": "Kings", "d": "M219.7,377.5 L232.7,367.1 L235.7,356.9 L245.7,360.7 L254.7,376.9 L261.8,372.4 L265.8,391.4 L271.8,396.8 L267.8,411.3 L243.7,418.5 L221.7,416.6 L224.7,408.8 L213.7,396.4 L219.7,377.5Z"}, "36081": {"name": "Queens", "d": "M249.7,335.1 L284.8,332.9 L289.8,333.5 L308.8,350.9 L301.8,361.4 L301.8,387.6 L289.8,398.3 L294.8,411.0 L271.8,415.4 L241.7,428.0 L243.7,418.5 L267.8,411.3 L271.8,396.8 L265.8,391.4 L261.8,372.4 L254.7,376.9 L245.7,360.7 L235.7,356.9 L249.7,335.1Z"}, "36005": {"name": "Bronx", "d": "M243.7,303.4 L248.7,290.1 L290.8,305.3 L290.8,317.1 L277.8,316.4 L284.8,332.9 L249.7,335.1 L243.7,320.5 L251.7,306.6 L243.7,303.4Z"}, "34039": {"name": "Union NJ", "d": "M96.5,407.5 L106.6,399.9 L112.6,382.5 L99.6,387.3 L96.5,380.0 L121.6,355.7 L134.6,364.2 L145.6,362.3 L163.6,367.7 L166.6,373.7 L187.7,379.7 L180.7,390.8 L168.6,395.8 L168.6,409.7 L165.6,405.6 L144.6,410.0 L140.6,404.0 L96.5,407.5Z"}};
+
+const MARKERS = [];   // every pin group, rescaled on zoom
+const TOWN_PINS = []; // town circles, recoloured by the Commute / Life fit toggle
+const ROW_DOTS = [];  // table dots, recoloured by the same toggle
+const TOWNS = [
+  { name: "Bronxville", state: "NY", lon: -73.8326, lat: 40.9381, time: "40-49", tier: "good", dx: -10, dy: -10, anchor: "end",
+    rent: "$8-10K (4BR)", cost: "+$42.5K/yr", school: "#24 NY (Niche)", status: "Current choice", note: "Closest match to La Grange village feel. Cheapest or second-cheapest of the set." },
+  { name: "Scarsdale", state: "NY", lon: -73.7996, lat: 40.9909, time: "41-45", tier: "good", dx: -10, dy: -2, anchor: "end",
+    rent: "$6,500-10,200 (4BR)", cost: "+$100K/yr", school: "#5 NY (Niche)", status: "Expensive backup", note: "Best NY school at triple the cost. Known for academic pressure." },
+  { name: "Larchmont", state: "NY", lon: -73.7526, lat: 40.9315, time: "~51", tier: "mid", dx: 10, dy: -10, anchor: "start",
+    rent: "$6,200-10,750 (4BR)", cost: "+$67K/yr", school: "#43 NY (Niche)", status: "Backup", note: "Walkable historic village. Closest way-of-life match after Bronxville." },
+  { name: "Darien", state: "CT", lon: -73.4687, lat: 41.0787, time: "65-75", tier: "far", dx: 10, dy: 4, anchor: "start",
+    rent: "$7,500-11,000 (4BR)", cost: "+$57K/yr", school: "#4 CT (Niche)", status: "Rejected", note: "Strong schools, 25-30 min longer each way. Car-dependent estate character." },
+  { name: "New Canaan", state: "CT", lon: -73.4954, lat: 41.1465, time: "85-90", tier: "far", dx: -10, dy: -8, anchor: "end",
+    rent: "Cheapest tier (older data)", cost: "+$37K/yr", school: "#2 CT (Niche)", status: "Rejected; finalist", note: "Lowest cost of the set but the longest commute, twice a week indefinitely." },
+  { name: "Westport", state: "CT", lon: -73.3579, lat: 41.1415, time: "80-90", tier: "far", dx: 10, dy: -8, anchor: "start",
+    rent: "Not priced in vault", cost: "+$70K/yr", school: "#1 CT (Staples, Niche)", status: "Not shortlisted", note: "Best CT school ranking, express New Haven Line, but long commute." },
+  { name: "Summit", state: "NJ", lon: -74.3640, lat: 40.7160, time: "40-50", tier: "good", dx: -10, dy: -6, anchor: "end",
+    rent: "$4,000-7,000 (4BR)", cost: "+$35K/yr (est.)", school: "District #7 NJ (Niche)", status: "New, first pass", note: "Midtown Direct, about 40-50 min to Penn. Downtown Walk Score 85-93. Summit is close to Newark." },
+  { name: "Westfield", state: "NJ", lon: -74.3440, lat: 40.6490, time: "45-55", tier: "mid", dx: 10, dy: 4, anchor: "start",
+    rent: "$4,300-4,900 (4BR)", cost: "+$24K/yr (est.; NJ tax placeholder)", school: "District #18 NJ (Niche)", status: "New, first pass", note: "Raritan Valley and Midtown Direct, about 45-55 min. Station-area Walk Score 93. Cost uses New York's state-tax figure as a placeholder." },
+  { name: "Pelham", state: "NY", lon: -73.8080, lat: 40.9100, time: "33-35", tier: "good", dx: 10, dy: 4, anchor: "start",
+    rent: "$5,000-9,500 (4BR)", cost: "+$56K/yr (est.)", school: "District #17 NY (Niche)", status: "New, first pass", note: "New Haven Line, about 33-35 min. Village Walk Score 87-90. Rent is high for the school tier." },
+  { name: "Dobbs Ferry", state: "NY", lon: -73.8745, lat: 41.0120, time: "35-45", tier: "good", dx: -10, dy: 4, anchor: "end",
+    rent: "$4,500-8,000 (4BR)", cost: "+$44K/yr (est.)", school: "Not found (Niche)", status: "New, school to check", note: "Hudson Line, about 38 min. Walkable Broadway and Main Street. No Niche rank found yet." },
+  { name: "Hastings-on-Hudson", state: "NY", lon: -73.8815, lat: 40.9925, time: "40-45", tier: "good", dx: -10, dy: -6, anchor: "end",
+    rent: "$4,500-7,750 (4BR)", cost: "+$42K/yr (est.)", school: "Not found (Niche)", status: "New, school to check", note: "Hudson Line, about 35-45 min. Downtown Walk Score 81-85. No Niche rank found yet." },
+  { name: "Irvington", state: "NY", lon: -73.8680, lat: 41.0380, time: "35-45", tier: "good", dx: 10, dy: -6, anchor: "start",
+    rent: "$6,500-9,000 (4BR)", cost: "+$62K/yr (est.)", school: "Not found (Niche)", status: "New, school to check", note: "Hudson Line, about 35-45 min. Village Walk Score 73. No Niche rank found yet." },
+  { name: "Fairfield", state: "CT", lon: -73.2615, lat: 41.1435, time: "75-85", tier: "far", dx: -10, dy: 14, anchor: "end",
+    rent: "$5,600-8,250 (4BR; beach houses excluded)", cost: "+$52.5K/yr (est.; range ~$37K-69K)", school: "#10 CT (Warde HS, Niche 2026)", status: "New, first pass", note: "New Haven Line. Commute estimated from Metro-North timing, not verified. Warde HS is the district's top-ranked high school." },
+  { name: "Garden City", state: "NY", lon: -73.6343, lat: 40.7268, time: "45-55", tier: "mid", dx: 0, dy: 20, anchor: "middle",
+    rent: "$6,800-9,998 (listings)", cost: "+$69.5K/yr (est.)", school: "No 2026 rank found", status: "New, unverified", note: "Range ~$50K-89K across listings. Uses a $3,500 commute estimate. Commute and school ranking not verified." },
+  { name: "Manhasset", state: "NY", lon: -73.6943, lat: 40.7993, time: "48-55", tier: "mid", dx: -10, dy: -10, anchor: "end",
+    rent: "Few 4BR; $6,500-7,500 for 3BR", cost: "+$52.8K/yr (est., 3BR basis)", school: "#21 national (Niche)", status: "New, first pass", note: "No 4BR listings found, so the cost uses the 3BR range ($6,500-7,500). Likely understated. Port Washington line." },
+  { name: "Roslyn", state: "NY", lon: -73.6504, lat: 40.7993, time: "48-55", tier: "mid", dx: 10, dy: -14, anchor: "start",
+    rent: "Not priced", cost: "Not computed", school: "#3 national (Niche)", status: "New, no rent data", note: "Port Washington line. Strong school ranking, no rent data yet." },
+  { name: "Great Neck", state: "NY", lon: -73.7285, lat: 40.8007, time: "42-50", tier: "good", dx: -10, dy: -20, anchor: "end",
+    rent: "$5,300-12,000 (wide spread)", cost: "+$72.5K/yr (est.; range $32K-113K)", school: "#20 national (Niche)", status: "New, verify", note: "Wide rent spread drives the range. Uses a $3,500 commute estimate. Port Washington line. Commute not verified." }
+];
+const HUGE = { name: "Huge, 53 W 23rd St", lon: -73.9935, lat: 40.7421 };
+// Drive-time estimates to airports (car, typical traffic, door-to-gate). Not checked against a routing service.
+const AIRPORTS = {
+  "Bronxville":  { lga: "35-50 min", ewr: "60-80 min" },
+  "Scarsdale":   { lga: "35-50 min", ewr: "55-75 min" },
+  "Larchmont":   { lga: "35-50 min", ewr: "60-80 min" },
+  "Darien":      { lga: "50-70 min", ewr: "60-70 min" },
+  "New Canaan":  { lga: "60-80 min", ewr: "50-70 min" },
+  "Westport":    { lga: "55-75 min", ewr: "45-65 min" },
+  "Fairfield":   { lga: "60-80 min", ewr: "45-65 min" },
+  "Garden City": { lga: "30-50 min", ewr: "60-85 min" },
+  "Manhasset":   { lga: "25-40 min", ewr: "60-85 min" },
+  "Roslyn":      { lga: "25-40 min", ewr: "60-85 min" },
+  "Great Neck":  { lga: "25-40 min", ewr: "65-90 min" },
+  "Summit":      { lga: "60-75 min", ewr: "25-40 min" },
+  "Westfield":   { lga: "60-80 min", ewr: "20-35 min" },
+  "Pelham":      { lga: "35-50 min", ewr: "60-80 min" },
+  "Dobbs Ferry": { lga: "45-60 min", ewr: "60-75 min" },
+  "Hastings-on-Hudson": { lga: "45-60 min", ewr: "60-75 min" },
+  "Irvington":   { lga: "45-60 min", ewr: "60-80 min" }
+};
+const colorOf = t => ({ good: "var(--good)", mid: "var(--mid)", far: "var(--far)" }[t]);
+
+const svgEl = document.getElementById("map");
+const tip = document.getElementById("tip");
+const wrap = document.getElementById("wrap");
+const SVG_NS = "http://www.w3.org/2000/svg";
+const el = (tag, attrs, text) => {
+  const n = document.createElementNS(SVG_NS, tag);
+  for (const k in attrs) n.setAttribute(k, attrs[k]);
+  if (text != null) n.textContent = text;
+  return n;
+};
+
+// Same projection the pre-render used: Mercator, y measured in degrees to match x.
+const proj = (lon, lat) => {
+  const m = Math.log(Math.tan(Math.PI / 4 + lat * Math.PI / 360)) * 180 / Math.PI;
+  return [PROJ.ox + (lon - PROJ.minlon) * PROJ.sc, PROJ.oy + (PROJ.maxm - m) * PROJ.sc];
+};
+
+// Counties
+Object.entries(COUNTY_PATHS).forEach(([id, c]) => {
+  svgEl.appendChild(el("path", { d: c.d, fill: id === "36061" ? "var(--manh)" : "var(--land)", stroke: "var(--edge)", "stroke-width": 0.6, "fill-rule": "evenodd" }));
+});
+
+// Area labels
+const label = (lon, lat, txt, opts = {}) => {
+  const [x, y] = proj(lon, lat);
+  svgEl.appendChild(el("text", { x, y, fill: opts.fill || "var(--muted)", "font-size": opts.size || 11, "letter-spacing": 2, "text-anchor": "middle" }, txt));
+};
+label(-73.2, 40.87, "LONG ISLAND");
+label(-73.97, 40.79, "MANHATTAN", { fill: "var(--fg)", size: 10 });
+label(-73.75, 41.08, "WESTCHESTER");
+label(-73.45, 41.20, "FAIRFIELD CO., CT");
+
+// Guides from Huge to each town, drawn under the markers
+const [hx, hy] = proj(HUGE.lon, HUGE.lat);
+TOWNS.forEach(t => {
+  const [x, y] = proj(t.lon, t.lat);
+  svgEl.appendChild(el("line", { x1: hx, y1: hy, x2: x, y2: y, stroke: "var(--huge)", "stroke-width": 1, "stroke-dasharray": "4 4", opacity: 0.35 }));
+});
+const hg = el("g", { transform: `translate(${hx},${hy})` });
+hg.appendChild(el("circle", { cx: 0, cy: 0, r: 9, fill: "var(--huge)", stroke: "var(--bg)", "stroke-width": 1.5 }));
+hg.appendChild(el("text", { x: 12, y: 4, fill: "var(--huge)", "font-size": 13, "font-weight": 600 }, "Huge"));
+svgEl.appendChild(hg);
+MARKERS.push({ g: hg, x: hx, y: hy });
+
+// Airports: small plane glyph plus IATA code. Labels are fixed positions; the glyph is a plain path.
+const AIRPORTS_MAP = [
+  { code: "JFK", name: "John F. Kennedy International", lon: -73.7781, lat: 40.6413, dx: 9, dy: 4, anchor: "start" },
+  { code: "LGA", name: "LaGuardia", lon: -73.8740, lat: 40.7769, dx: -9, dy: -4, anchor: "end" },
+  { code: "EWR", name: "Newark Liberty International", lon: -74.1745, lat: 40.6895, dx: -9, dy: 4, anchor: "end" },
+  { code: "HPN", name: "Westchester County", lon: -73.7076, lat: 41.0670, dx: 9, dy: 4, anchor: "start" }
+];
+const PLANE = "M12 2 L13 9 L21 13 L21 15 L13 13 L13 19 L16 21 L16 22 L12 21 L8 22 L8 21 L11 19 L11 13 L3 15 L3 13 L11 9 Z";
+AIRPORTS_MAP.forEach(a => {
+  const [x, y] = proj(a.lon, a.lat);
+  const g = el("g", { role: "img", "aria-label": `${a.name} airport (${a.code})`, transform: `translate(${x},${y})` });
+  g.appendChild(el("title", {}, `${a.name} (${a.code})`));
+  g.appendChild(el("circle", { cx: 0, cy: 0, r: 9, fill: "var(--card)", stroke: "var(--fg)", "stroke-width": 1 }));
+  g.appendChild(el("path", { d: PLANE, fill: "var(--fg)", transform: "translate(-6,-6) scale(0.5)" }));
+  g.appendChild(el("text", { x: a.dx, y: a.dy + 4, fill: "var(--fg)", "font-size": 10, "font-weight": 700, "text-anchor": a.anchor }, a.code));
+  svgEl.appendChild(g);
+  MARKERS.push({ g, x, y });
+});
+
+const detail = document.getElementById("detail");
+const isPhone = () => window.matchMedia("(max-width: 600px)").matches;
+// On phones the full table starts collapsed, so the detail panel is what you see first.
+if (isPhone()) document.querySelector(".all-towns").removeAttribute("open");
+const showTip = (t, cx, cy) => {
+  tip.innerHTML = "";
+  const h = document.createElement("h2"); h.textContent = `${t.name}, ${t.state}`;
+  const dl = document.createElement("dl");
+  const ap = AIRPORTS[t.name] || {};
+  [["Commute", `${t.time} min one-way`], ["Life fit", fitText(t)], ["To LGA", ap.lga || "n/a"], ["To EWR", ap.ewr || "n/a"], ["4BR rent", t.rent], ["vs La Grange", t.cost], ["School", t.school], ["Status", t.status]].forEach(([k, v]) => {
+    const dt = document.createElement("dt"); dt.textContent = k;
+    const dd = document.createElement("dd"); dd.textContent = v;
+    dl.append(dt, dd);
+  });
+  const p = document.createElement("p"); p.style.margin = "6px 0 0"; p.textContent = t.note;
+  tip.append(h, dl, p);
+  // Phones: show the town in the panel below the map instead of a floating tooltip.
+  if (isPhone()) {
+    detail.replaceChildren(...tip.childNodes);
+    detail.hidden = false;
+    detail.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    return;
+  }
+  const wr = wrap.getBoundingClientRect();
+  tip.style.left = Math.min(Math.max(8, cx - wr.left + 14), wr.width - 240) + "px";
+  tip.style.top = Math.max(8, cy - wr.top + 14) + "px";
+  tip.classList.add("on");
+};
+const hideTip = () => tip.classList.remove("on");
+
+TOWNS.forEach(t => {
+  const [x, y] = proj(t.lon, t.lat);
+  const g = el("g", { class: "pt", tabindex: 0, role: "button", "aria-label": `${t.name}, ${t.state}. ${t.time} minutes one-way. Status: ${t.status}.`, transform: `translate(${x},${y})` });
+  const pc = el("circle", { cx: 0, cy: 0, r: 7, fill: colorOf(t.tier), stroke: "var(--bg)", "stroke-width": 1.5 });
+  g.appendChild(pc);
+  TOWN_PINS.push({ t, circle: pc, g });
+  g.appendChild(el("text", { x: t.dx, y: t.dy, fill: "var(--fg)", "font-size": 12, "text-anchor": t.anchor }, `${t.name} · ${t.time}`));
+  MARKERS.push({ g, x, y });
+  g.addEventListener("mouseenter", e => showTip(t, e.clientX, e.clientY));
+  g.addEventListener("mousemove", e => showTip(t, e.clientX, e.clientY));
+  g.addEventListener("mouseleave", hideTip);
+  g.addEventListener("focus", () => { const r = g.getBoundingClientRect(); showTip(t, r.left + r.width / 2, r.top); });
+  g.addEventListener("blur", hideTip);
+  g.addEventListener("click", e => showTip(t, e.clientX, e.clientY));
+  g.addEventListener("keydown", e => { if (e.key === "Escape") { hideTip(); g.blur(); } });
+  svgEl.appendChild(g);
+});
+
+const rows = document.getElementById("rows");
+function highlightPin(p, on) {
+  if (!p) return;
+  p.circle.setAttribute("stroke", on ? "var(--fg)" : "var(--bg)");
+  p.circle.setAttribute("stroke-width", on ? 3 : 1.5);
+  if (on) p.g.parentNode.appendChild(p.g);   // bring to front
+}
+TOWNS.forEach(t => {
+  const tr = document.createElement("tr");
+  [`${t.name}, ${t.state}`, `${t.time} min`, t.rent, t.cost, t.school, t.status].forEach((txt, i) => {
+    const td = document.createElement("td");
+    td.dataset.label = ["Town", "Commute", "4BR rent", "Cost delta", "School", "Status"][i];
+    if (i === 1) td.className = "num";
+    if (i === 0) {
+      const dot = document.createElement("span");
+      dot.className = "dot";
+      dot.style.background = colorOf(t.tier);
+      ROW_DOTS.push({ t, dot });
+      td.appendChild(dot);
+      const s = document.createElement("strong"); s.textContent = txt; td.appendChild(s);
+    }
+    else if (i === 5) { const s = document.createElement("span"); s.className = "tag"; s.textContent = txt; td.appendChild(s); }
+    else td.textContent = txt;
+    tr.appendChild(td);
+  });
+  // Hovering a table row highlights its pin on the map.
+  const pin = TOWN_PINS.find(p => p.t === t);
+  tr.addEventListener("mouseenter", () => highlightPin(pin, true));
+  tr.addEventListener("mouseleave", () => highlightPin(pin, false));
+  rows.appendChild(tr);
+});
+
+// Zoom and pan: pinch (two fingers), drag (one finger or mouse), wheel, and a reset button.
+const VB0 = { x: 0, y: 0, w: 920, h: 540 };
+const MIN_W = VB0.w / 6;   // max zoom 6x
+let vb = { ...VB0 };
+// Pins and labels are drawn at a fixed on-screen size: each marker group is scaled by 1/zoom.
+const applyVB = () => {
+  svgEl.setAttribute("viewBox", `${vb.x} ${vb.y} ${vb.w} ${vb.h}`);
+  // Keep pins and labels a constant size on screen, whatever the device width.
+  const ds = (svgEl.getBoundingClientRect().width || VB0.w) / VB0.w;
+  const inv = (vb.w / VB0.w) / ds;
+  MARKERS.forEach(m => m.g.setAttribute("transform", `translate(${m.x},${m.y}) scale(${inv})`));
+};
+const clampPan = () => {
+  vb.x = Math.min(Math.max(vb.x, VB0.x), VB0.x + VB0.w - vb.w);
+  vb.y = Math.min(Math.max(vb.y, VB0.y), VB0.y + VB0.h - vb.h);
+};
+const toVB = (cx, cy) => {
+  const r = svgEl.getBoundingClientRect();
+  return [vb.x + (cx - r.left) / r.width * vb.w, vb.y + (cy - r.top) / r.height * vb.h];
+};
+const zoomAt = (factor, cx, cy) => {
+  const [px, py] = toVB(cx, cy);
+  const newW = Math.min(Math.max(vb.w / factor, MIN_W), VB0.w);
+  const s = newW / vb.w;
+  vb.x = px - (px - vb.x) * s;
+  vb.y = py - (py - vb.y) * s;
+  vb.w = newW;
+  vb.h = vb.h * s;
+  clampPan();
+  applyVB();
+  hideTip();
+};
+
+const pts = new Map();
+let lastDist = 0, moved = false, suppressClick = false;
+svgEl.addEventListener("pointerdown", e => {
+  if (pts.size === 0) moved = false;
+  pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  svgEl.classList.add("dragging");
+});
+svgEl.addEventListener("pointermove", e => {
+  if (!pts.has(e.pointerId)) return;
+  const prev = pts.get(e.pointerId);
+  pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pts.size >= 2) {
+    const [a, b] = [...pts.values()];
+    const dist = Math.hypot(a.x - b.x, a.y - b.y);
+    if (lastDist > 0 && dist > 0) {
+      zoomAt(dist / lastDist, (a.x + b.x) / 2, (a.y + b.y) / 2);
+    }
+    lastDist = dist;
+    moved = true;
+  } else {
+    const dx = e.clientX - prev.x, dy = e.clientY - prev.y;
+    if (Math.abs(dx) + Math.abs(dy) > 3) moved = true;
+    if (moved) {
+      const r = svgEl.getBoundingClientRect();
+      vb.x -= dx / r.width * vb.w;
+      vb.y -= dy / r.height * vb.h;
+      clampPan();
+      applyVB();
+      hideTip();
+    }
+  }
+});
+const endPointer = e => {
+  pts.delete(e.pointerId);
+  if (pts.size < 2) lastDist = 0;
+  if (pts.size === 0) {
+    svgEl.classList.remove("dragging");
+    if (moved) suppressClick = true;   // don't open a town tip after a drag
+  }
+};
+svgEl.addEventListener("pointerup", endPointer);
+svgEl.addEventListener("pointercancel", endPointer);
+svgEl.addEventListener("pointerleave", e => { if (pts.has(e.pointerId)) endPointer(e); });
+svgEl.addEventListener("click", e => {
+  if (suppressClick) { e.stopPropagation(); e.preventDefault(); suppressClick = false; }
+}, true);
+
+svgEl.addEventListener("wheel", e => {
+  e.preventDefault();
+  zoomAt(e.deltaY < 0 ? 1.15 : 1 / 1.15, e.clientX, e.clientY);
+}, { passive: false });
+
+const zoomButton = factor => {
+  const r = svgEl.getBoundingClientRect();
+  zoomAt(factor, r.left + r.width / 2, r.top + r.height / 2);
+};
+document.getElementById("zin").addEventListener("click", () => zoomButton(1.5));
+document.getElementById("zout").addEventListener("click", () => zoomButton(1 / 1.5));
+
+// Life fit: school tier (1-3), neighborhood tier (1-3), cost band. null = not rated.
+const FIT_INPUTS = {
+  "Bronxville":  { s: 2, n: 3, c: "good" },
+  "Scarsdale":   { s: 3, n: 2, c: "poor" },
+  "Larchmont":   { s: 1, n: 3, c: "middle" },
+  "Darien":      { s: 3, n: 1, c: "middle" },
+  "New Canaan":  { s: 3, n: null, c: "good" },
+  "Westport":    { s: 3, n: null, c: "middle" },
+  "Fairfield":   { s: 2, n: null, c: "middle" },
+  "Garden City": { s: null, n: 2, c: "middle" },
+  "Manhasset":   { s: 2, n: 3, c: "middle" },
+  "Roslyn":      { s: 3, n: 2, c: null },
+  "Great Neck":  { s: 2, n: 3, c: "poor" },
+  "Summit":      { s: 2, n: 3, c: "good" },
+  "Westfield":   { s: 2, n: 3, c: "good" },
+  "Pelham":      { s: 2, n: 3, c: "middle" },
+  "Dobbs Ferry": { s: null, n: 3, c: "good" },
+  "Hastings-on-Hudson": { s: null, n: 3, c: "good" },
+  "Irvington":   { s: null, n: 2, c: "middle" }
+};
+const FIT_COLOR = { green: "var(--good)", amber: "var(--mid)", red: "var(--far)", grey: "var(--muted)" };
+const FIT_LABEL = { green: "Strong fit", amber: "Mixed", red: "Weak fit", grey: "Not enough data" };
+function fitOf(name) {
+  const f = FIT_INPUTS[name];
+  if (!f || f.s == null || f.n == null || !f.c) return "grey";
+  const above = (f.s + f.n) >= 3;           // La Grange baseline is 1 + 2 = 3
+  if (above && f.c === "good") return "green";
+  if (above) return "amber";                 // above La Grange, cost middle or poor
+  if (f.c === "good") return "amber";        // cheaper, but not above La Grange
+  return "red";                              // at or below La Grange and costly
+}
+function fitText(t) {
+  const f = FIT_INPUTS[t.name];
+  const k = fitOf(t.name);
+  if (k === "grey") {
+    const missing = [];
+    if (!f || f.s == null) missing.push("school rank");
+    if (!f || f.n == null) missing.push("neighborhood rating");
+    if (!f || !f.c) missing.push("cost");
+    return `Not enough data (missing ${missing.join(", ")})`;
+  }
+  return `${FIT_LABEL[k]}. School ${f.s}/3, neighborhood ${f.n}/3, cost ${f.c}`;
+}
+const setColorBy = mode => {
+  TOWN_PINS.forEach(p => p.circle.setAttribute("fill", mode === "fit" ? FIT_COLOR[fitOf(p.t.name)] : colorOf(p.t.tier)));
+  ROW_DOTS.forEach(r => { r.dot.style.background = mode === "fit" ? FIT_COLOR[fitOf(r.t.name)] : colorOf(r.t.tier); });
+  document.getElementById("legend-commute").hidden = mode === "fit";
+  document.getElementById("legend-fit").hidden = mode !== "fit";
+  document.getElementById("m-commute").setAttribute("aria-pressed", String(mode !== "fit"));
+  document.getElementById("m-fit").setAttribute("aria-pressed", String(mode === "fit"));
+  hideTip();
+};
+document.getElementById("m-commute").addEventListener("click", () => setColorBy("commute"));
+document.getElementById("m-fit").addEventListener("click", () => setColorBy("fit"));
+
+// Phones start zoomed in on the cluster of towns so labels have room; pinch or - to see everything.
+if (window.innerWidth < 600) { vb = { x: 0, y: 100, w: VB0.w / 1.5, h: VB0.h / 1.5 }; clampPan(); }
+applyVB();
+window.addEventListener("resize", () => applyVB());
+document.getElementById("reset").addEventListener("click", () => {
+  vb = { ...VB0 };
+  applyVB();
+  hideTip();
+});
+</script>
+
+</body>
+</html>
