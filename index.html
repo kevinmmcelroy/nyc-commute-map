@@ -296,6 +296,23 @@ AIRPORTS_MAP.forEach(a => {
   MARKERS.push({ g, x, y });
 });
 
+// Main Midtown train stations: square markers with a rail glyph, labelled, not part of the town table.
+const STATIONS_MAP = [
+  { code: "Penn Station", name: "New York Penn Station (LIRR, NJ Transit, Amtrak)", lon: -73.9935, lat: 40.7506, dx: -9, dy: 14, anchor: "end" },
+  { code: "Grand Central", name: "Grand Central Terminal (Metro-North)", lon: -73.9772, lat: 40.7527, dx: 9, dy: -6, anchor: "start" }
+];
+const RAIL = "M6 2 L18 2 L19 5 L19 16 L17 18 L18 21 L15 21 L14 19 L10 19 L9 21 L6 21 L7 18 L5 16 L5 5 Z";
+STATIONS_MAP.forEach(s => {
+  const [x, y] = proj(s.lon, s.lat);
+  const g = el("g", { role: "img", "aria-label": s.name, transform: `translate(${x},${y})` });
+  g.appendChild(el("title", {}, s.name));
+  g.appendChild(el("rect", { x: -8, y: -8, width: 16, height: 16, rx: 3, fill: "var(--card)", stroke: "var(--fg)", "stroke-width": 1 }));
+  g.appendChild(el("path", { d: RAIL, fill: "var(--fg)", transform: "translate(-6,-6) scale(0.5)" }));
+  g.appendChild(el("text", { x: s.dx, y: s.dy + 4, fill: "var(--fg)", "font-size": 10, "font-weight": 700, "text-anchor": s.anchor }, s.code));
+  svgEl.appendChild(g);
+  MARKERS.push({ g, x, y });
+});
+
 const detail = document.getElementById("detail");
 const isPhone = () => window.matchMedia("(max-width: 600px)").matches;
 // On phones the full table starts collapsed, so the detail panel is what you see first.
