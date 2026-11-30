@@ -46,7 +46,8 @@
   .pin { stroke: var(--bg); stroke-width: 1.5; }
   .pin-dot { fill: var(--bg); }
   .pt:focus-visible .pin, .pt:hover .pin { stroke: var(--fg); stroke-width: 2.5; }
-  .pt.hl .pin { stroke: var(--fg); stroke-width: 3; }
+  .pt.hl .pin, .pt.hl .pin-dot { transform: scale(1.7); transform-origin: 0 0; }   /* grows from the tip, so the point stays on the town */
+  .pt.hl .pin { stroke: var(--fg); stroke-width: 2; }
   .legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 10px 0 0; color: var(--muted); font-size: 12px; }
   .legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: -1px; background: var(--c); }
   .legend .sq::before { border-radius: 2px; background: var(--manh); }
