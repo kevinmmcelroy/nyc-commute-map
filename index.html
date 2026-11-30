@@ -64,8 +64,12 @@
   .legend .sq::before { border-radius: 2px; background: var(--manh); }
   .tip { position: absolute; pointer-events: none; background: var(--card); color: var(--fg); border: 1px solid var(--rule); border-radius: 8px; padding: 10px 12px; font-size: 12px; line-height: 1.45; width: 230px; box-shadow: 0 6px 18px rgba(0,0,0,.12); opacity: 0; transition: opacity .12s; z-index: 2; }
   .tip.on { opacity: 1; }
-  .tip .card-photo { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; border-radius: 6px; display: block; margin: 0 0 8px; }
-  .tip .credit { color: var(--muted); font-size: 10px; margin: 0 0 6px; }
+  .tip.has-photo { width: 400px; }
+  .tip .card-top { display: flex; gap: 14px; align-items: flex-start; }
+  .tip .card-top .commute { flex: 1 1 0; min-width: 0; }
+  .tip .card-fig { flex: 0 0 150px; margin: 0; }
+  .tip .card-photo { width: 150px; height: 112px; object-fit: cover; border-radius: 6px; display: block; }
+  .tip .credit { color: var(--muted); font-size: 10px; line-height: 1.3; margin: 4px 0 0; }
   .tip .commute { display: grid; grid-template-columns: auto 1fr; gap: 2px 14px; margin: 0 0 8px; padding: 6px 0 8px; border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); font-variant-numeric: tabular-nums; }
   .tip .commute-h { grid-column: 1 / -1; color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .05em; }
   .tip .commute span:nth-child(even) { color: var(--muted); }   /* place names; times keep their colour */
@@ -131,6 +135,10 @@
     .mode button, #reset { min-height: 36px; }
     .zoom button { width: 44px; height: 44px; }
     .tip { width: 200px; }
+    .tip.has-photo { width: auto; }
+    .tip .card-top { flex-direction: column; }
+    .tip .card-fig { flex: none; width: 100%; }
+    .tip .card-photo { width: 100%; height: auto; aspect-ratio: 16 / 10; }
     .pt text { display: none; }   /* phones: tap a dot for details; the table cards show every figure */
   }
 </style>
@@ -138,7 +146,7 @@
 <body>
 
 <h1>Long Island and the NY/CT options, measured to Huge</h1>
-<details class="about"><summary>About this map</summary><p class="sub">Office is 53 W 23rd St, Flatiron. Commute times are one-way, peak, door-to-desk. Hover or tab to a town for details. Long Island times are estimates from LIRR timetables as I know them, not verified. Boundaries are county outlines, simplified.</p></details>
+<details class="about"><summary>About this map</summary><p class="sub">Office is 53 W 23rd St, Flatiron. Commute times are one-way, peak, door-to-desk. Hover or tab to a town for details. Long Island times are estimates from LIRR timetables as I know them, not verified. Boundaries are county outlines, simplified.</p><p class="sub"><b>Life fit</b> scores school and neighborhood out of 3 each, and cost against La Grange. <b>Strong fit</b>: school plus neighborhood above La Grange (3 or more of 6) and lower cost. <b>Mixed</b>: above La Grange but not lower cost, or lower cost but not above. <b>Weak fit</b>: at or below La Grange on school and neighborhood, and cost not lower. <b>Not enough data</b>: a school rank, neighborhood rating or cost is missing.</p></details>
 
 <div class="map-stack" id="stack">
 <div class="map-bar">
@@ -372,12 +380,8 @@ const PHOTOS = {
 };
 const showTip = (t, cx, cy) => {
   tip.innerHTML = "";
-  if (PHOTOS[t.name]) {
-    const ph = PHOTOS[t.name];
-    const img = document.createElement("img"); img.className = "card-photo"; img.src = ph.src; img.alt = ph.alt; img.loading = "lazy";
-    const cr = document.createElement("p"); cr.className = "credit"; cr.textContent = ph.credit;
-    tip.append(img, cr);
-  }
+  const ph = PHOTOS[t.name];
+  tip.classList.toggle("has-photo", !!ph);
   const h = document.createElement("h2"); h.textContent = `${t.name}, ${t.state}`;
   const dl = document.createElement("dl");
   const ap = AIRPORTS[t.name] || {};
@@ -390,13 +394,23 @@ const showTip = (t, cx, cy) => {
     const time = document.createElement("span"); time.textContent = v; if (c) time.style.color = c;
     cm.append(name, time);
   });
-  [["Life fit", fitText(t)], ["4BR rent", t.rent], ["vs La Grange", t.cost], ["School", t.school], ["Status", t.status]].forEach(([k, v]) => {
+  [["Life fit", fitLines(t)], ["4BR rent", t.rent], ["vs La Grange", t.cost], ["School", t.school], ["Status", t.status]].forEach(([k, v]) => {
     const dt = document.createElement("dt"); dt.textContent = k;
-    const dd = document.createElement("dd"); dd.textContent = v;
+    const dd = document.createElement("dd");
+    if (Array.isArray(v)) v.forEach((line, i) => { const d = document.createElement("div"); d.textContent = line; if (i === 0) d.style.fontWeight = "600"; dd.appendChild(d); });
+    else dd.textContent = v;
     dl.append(dt, dd);
   });
   const p = document.createElement("p"); p.style.margin = "6px 0 0"; p.textContent = t.note;
-  tip.append(h, cm, dl, p);
+  const top = document.createElement("div"); top.className = "card-top";
+  top.appendChild(cm);
+  if (ph) {
+    const fig = document.createElement("figure"); fig.className = "card-fig";
+    const img = document.createElement("img"); img.className = "card-photo"; img.src = ph.src; img.alt = ph.alt; img.loading = "lazy";
+    const cr = document.createElement("figcaption"); cr.className = "credit"; cr.textContent = ph.credit;
+    fig.append(img, cr); top.appendChild(fig);
+  }
+  tip.append(h, top, dl, p);
   // Phones: show the town in the panel below the map instead of a floating tooltip.
   if (isPhone()) {
     detail.replaceChildren(...tip.childNodes);
@@ -584,17 +598,24 @@ function fitOf(name) {
   if (f.c === "good") return "amber";        // cheaper, but not above La Grange
   return "red";                              // at or below La Grange and costly
 }
-function fitText(t) {
-  const f = FIT_INPUTS[t.name];
+const COST_WORD = { good: "lower than La Grange", middle: "similar to La Grange", poor: "higher than La Grange" };
+// Card text: one line per score, so the reader doesn't have to decode shorthand.
+function fitLines(t) {
+  const f = FIT_INPUTS[t.name] || {};
   const k = fitOf(t.name);
   if (k === "grey") {
     const missing = [];
-    if (!f || f.s == null) missing.push("school rank");
-    if (!f || f.n == null) missing.push("neighborhood rating");
-    if (!f || !f.c) missing.push("cost");
-    return `Not enough data (missing ${missing.join(", ")})`;
+    if (f.s == null) missing.push("school rank");
+    if (f.n == null) missing.push("neighborhood rating");
+    if (!f.c) missing.push("cost");
+    return [`${FIT_LABEL[k]}`, `Missing: ${missing.join(", ")}`];
   }
-  return `${FIT_LABEL[k]}. School ${f.s}/3, neighborhood ${f.n}/3, cost ${f.c}`;
+  return [
+    `${FIT_LABEL[k]}`,
+    `School: ${f.s == null ? "no rank" : f.s + " of 3"}`,
+    `Neighborhood: ${f.n == null ? "not rated" : f.n + " of 3"}`,
+    `Cost: ${f.c ? COST_WORD[f.c] : "not priced"}`
+  ];
 }
 const setColorBy = mode => {
   TOWN_PINS.forEach(p => p.circle.setAttribute("fill", mode === "fit" ? FIT_COLOR[fitOf(p.t.name)] : colorOf(p.t.tier)));
