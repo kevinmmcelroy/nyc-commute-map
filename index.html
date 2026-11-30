@@ -68,7 +68,7 @@
   .tip .card-top { display: flex; gap: 14px; align-items: flex-start; }
   .tip .card-top .commute { flex: 1 1 0; min-width: 0; }
   .tip .card-fig { flex: 0 0 150px; margin: 0; }
-  .tip .card-photo { width: 150px; height: 112px; object-fit: cover; border-radius: 6px; display: block; }
+  .tip .card-photo { width: 150px; height: 84px; object-fit: cover; border-radius: 5px; display: block; margin: 0 0 4px; }
   .tip .credit { color: var(--muted); font-size: 10px; line-height: 1.3; margin: 4px 0 0; }
   .tip .commute { display: grid; grid-template-columns: auto 1fr; gap: 2px 14px; margin: 0 0 8px; padding: 6px 0 8px; border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); font-variant-numeric: tabular-nums; }
   .tip .commute-h { grid-column: 1 / -1; color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .05em; }
@@ -373,10 +373,15 @@ STATIONS_MAP.forEach(s => {
 const detail = document.getElementById("detail");
 const isPhone = () => window.matchMedia("(max-width: 600px)").matches;
 // On phones the full table starts collapsed, so the detail panel is what you see first.
-// Card photos: Wikimedia Commons, credited on the card. Only towns with an approved photo.
+// Card photos: Wikimedia Commons, each credited on the card. Only towns with approved photos.
 const PHOTOS = {
-  "Bronxville": { src: "photos/bronxville-kraft-avenue.jpg", alt: "Kraft Avenue, Bronxville, a shopping street by the rail station", credit: "Photo: Jim Henderson, public domain, Wikimedia Commons" },
-  "Larchmont":  { src: "photos/larchmont-village-hall.jpg", alt: "Larchmont Village Hall and fire station", credit: "Photo: Jim Henderson, public domain, Wikimedia Commons" }
+  "Bronxville": { photos: [{"src": "photos/bronxville-kraft-avenue.jpg", "alt": "Kraft Avenue, Bronxville, a shopping street by the rail station"}], credit: "Photo: Jim Henderson, public domain, Wikimedia Commons" },
+  "Larchmont": { photos: [{"src": "photos/larchmont-village-hall.jpg", "alt": "Larchmont Village Hall and fire station"}], credit: "Photo: Jim Henderson, public domain, Wikimedia Commons" },
+  "Manhasset": { photos: [{"src": "photos/manhasset-1.jpg", "alt": "Downtown Manhasset, NY June 14, 2022 C"}, {"src": "photos/manhasset-2.jpg", "alt": "Downtown Manhasset, NY June 14, 2022 B"}, {"src": "photos/manhasset-3.jpg", "alt": "Downtown Manhasset, NY June 14, 2022 A"}], credit: "Photos: AITFFan1 (CC BY-SA 4.0), Wikimedia Commons" },
+  "Garden City": { photos: [{"src": "photos/garden-city-1.jpg", "alt": "Franklin Avenue, Garden City, NY May 3, 2026 D"}, {"src": "photos/garden-city-2.jpg", "alt": "Franklin Avenue, Garden City, NY May 3, 2026 C"}, {"src": "photos/garden-city-3.jpg", "alt": "Franklin Avenue, Garden City, NY May 3, 2026 B"}], credit: "Photos: Infrastorian (CC0), Wikimedia Commons" },
+  "Westfield": { photos: [{"src": "photos/westfield-1.jpg", "alt": "Broad Street in Westfield 03"}, {"src": "photos/westfield-2.jpg", "alt": "Downtown Westfield (January 2026)"}, {"src": "photos/westfield-3.jpg", "alt": "Westfield New Jersey public park with gazebo"}], credit: "Photos: Curlyrnd (CC BY-SA 4.0); Freeholdman12 (CC BY 4.0); Tomwsulcer (CC0), Wikimedia Commons" },
+  "Roslyn": { photos: [{"src": "photos/roslyn-1.jpg", "alt": "Mineola Avenue in Roslyn, Long Island, New York September 11, 2021"}, {"src": "photos/roslyn-2.jpg", "alt": "Roslyn Harbour, facing north"}, {"src": "photos/roslyn-3.jpg", "alt": "Hempstead Harbor, Roslyn, New York, Dec 28 2022"}], credit: "Photos: AITFFan1 (CC BY-SA 4.0); D. Benjamin Miller (CC0), Wikimedia Commons" },
+  "New Canaan": { photos: [{"src": "photos/new-canaan-1.jpg", "alt": "Connecticut. New Canaan railroad station LCCN2012649495"}, {"src": "photos/new-canaan-2.jpg", "alt": "CT 106 sb approaching Silvermine Road, New Canaan, Nov. 2026"}, {"src": "photos/new-canaan-3.jpg", "alt": "CT 106 sb at Valley Road, New Canaan, Nov. 2026"}], credit: "Photos: Miscellaneous Items in High Demand, PPOC, Library of Congres (Public domain); Mr. Matté, Wikimedia Commons" },
 };
 const showTip = (t, cx, cy) => {
   tip.innerHTML = "";
@@ -405,10 +410,10 @@ const showTip = (t, cx, cy) => {
   const top = document.createElement("div"); top.className = "card-top";
   top.appendChild(cm);
   if (ph) {
-    const fig = document.createElement("figure"); fig.className = "card-fig";
-    const img = document.createElement("img"); img.className = "card-photo"; img.src = ph.src; img.alt = ph.alt; img.loading = "lazy";
-    const cr = document.createElement("figcaption"); cr.className = "credit"; cr.textContent = ph.credit;
-    fig.append(img, cr); top.appendChild(fig);
+    const fig = document.createElement("div"); fig.className = "card-fig";
+    ph.photos.forEach(pp => { const img = document.createElement("img"); img.className = "card-photo"; img.src = pp.src; img.alt = pp.alt; img.loading = "lazy"; fig.appendChild(img); });
+    const cr = document.createElement("p"); cr.className = "credit"; cr.textContent = ph.credit;
+    fig.appendChild(cr); top.appendChild(fig);
   }
   tip.append(h, top, dl, p);
   // Phones: show the town in the panel below the map instead of a floating tooltip.
