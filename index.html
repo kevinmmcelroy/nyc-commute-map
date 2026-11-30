@@ -66,6 +66,9 @@
   .tip.on { opacity: 1; }
   .tip .card-photo { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; border-radius: 6px; display: block; margin: 0 0 8px; }
   .tip .credit { color: var(--muted); font-size: 10px; margin: 0 0 6px; }
+  .tip .commute { display: grid; grid-template-columns: auto 1fr; gap: 2px 14px; margin: 0 0 8px; padding: 6px 0 8px; border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); font-variant-numeric: tabular-nums; }
+  .tip .commute-h { grid-column: 1 / -1; color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .05em; }
+  .tip .commute span:nth-child(even) { color: var(--muted); }   /* place names; times keep their colour */
   .tip h2 { font: 600 14px/1.2 "Space Grotesk", "Inter", system-ui, sans-serif; margin: 0 0 6px; }
   .tip dl { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; margin: 0; }
   .tip dt { color: var(--muted); }
@@ -379,19 +382,21 @@ const showTip = (t, cx, cy) => {
   const dl = document.createElement("dl");
   const ap = AIRPORTS[t.name] || {};
   // Commute: one line each for Huge, LGA and JFK (the map's dotted-line times are hidden, so the card carries them).
-  const cdt = document.createElement("dt"); cdt.textContent = "Commute";
-  const cdd = document.createElement("dd");
-  [["Huge", `${t.time} min one-way`, colorOf(t.tier)], ["LGA", ap.lga || "n/a"], ["JFK", ap.jfk || "n/a"]].forEach(([k, v, c]) => {
-    const line = document.createElement("div"); line.textContent = `${k}: ${v}`; if (c) line.style.color = c; cdd.appendChild(line);
+  const cm = document.createElement("div"); cm.className = "commute";
+  const cmh = document.createElement("div"); cmh.className = "commute-h"; cmh.textContent = "Commute, one-way";
+  cm.appendChild(cmh);
+  [["Huge", `${t.time} min`, colorOf(t.tier)], ["LGA", ap.lga || "n/a"], ["JFK", ap.jfk || "n/a"]].forEach(([k, v, c]) => {
+    const name = document.createElement("span"); name.textContent = k;
+    const time = document.createElement("span"); time.textContent = v; if (c) time.style.color = c;
+    cm.append(name, time);
   });
-  dl.append(cdt, cdd);
   [["Life fit", fitText(t)], ["4BR rent", t.rent], ["vs La Grange", t.cost], ["School", t.school], ["Status", t.status]].forEach(([k, v]) => {
     const dt = document.createElement("dt"); dt.textContent = k;
     const dd = document.createElement("dd"); dd.textContent = v;
     dl.append(dt, dd);
   });
   const p = document.createElement("p"); p.style.margin = "6px 0 0"; p.textContent = t.note;
-  tip.append(h, dl, p);
+  tip.append(h, cm, dl, p);
   // Phones: show the town in the panel below the map instead of a floating tooltip.
   if (isPhone()) {
     detail.replaceChildren(...tip.childNodes);
