@@ -64,11 +64,10 @@
   .legend .sq::before { border-radius: 2px; background: var(--manh); }
   .tip { position: absolute; pointer-events: none; background: var(--card); color: var(--fg); border: 1px solid var(--rule); border-radius: 8px; padding: 10px 12px; font-size: 12px; line-height: 1.45; width: 230px; box-shadow: 0 6px 18px rgba(0,0,0,.12); opacity: 0; transition: opacity .12s; z-index: 2; }
   .tip.on { opacity: 1; }
-  .tip.has-photo { width: 400px; }
-  .tip .card-top { display: flex; gap: 14px; align-items: flex-start; }
-  .tip .card-top .commute { flex: 1 1 0; min-width: 0; }
-  .tip .card-fig { flex: 0 0 150px; margin: 0; }
-  .tip .card-photo { width: 150px; height: 84px; object-fit: cover; border-radius: 5px; display: block; margin: 0 0 4px; }
+  .tip.has-photo { width: 400px; display: grid; grid-template-columns: 1fr 150px; column-gap: 16px; align-items: start; }
+  .tip .card-main { min-width: 0; }
+  .tip .card-side { grid-column: 2; grid-row: 1; }
+  .tip .card-photo { width: 150px; height: 96px; object-fit: cover; border-radius: 5px; display: block; margin: 0 0 6px; }
   .tip .credit { color: var(--muted); font-size: 10px; line-height: 1.3; margin: 4px 0 0; }
   .tip .commute { display: grid; grid-template-columns: auto 1fr; gap: 2px 14px; margin: 0 0 8px; padding: 6px 0 8px; border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); font-variant-numeric: tabular-nums; }
   .tip .commute-h { grid-column: 1 / -1; color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .05em; }
@@ -118,6 +117,16 @@
     .map-stack { position: sticky; top: 12px; z-index: 5; background: var(--bg); }
   }
 
+  /* Phone: the same card parts, once they move into the detail panel. */
+  #detail .card-main { min-width: 0; }
+  #detail .card-side { grid-column: 2; grid-row: 1; }
+  #detail .card-photo { width: 150px; height: 96px; object-fit: cover; border-radius: 5px; display: block; margin: 0 0 6px; }
+  #detail .credit { color: var(--muted); font-size: 10px; line-height: 1.3; margin: 4px 0 0; }
+  #detail .commute { display: grid; grid-template-columns: auto 1fr; gap: 2px 14px; margin: 0 0 8px; padding: 6px 0 8px; border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); font-variant-numeric: tabular-nums; }
+  #detail .commute-h { grid-column: 1 / -1; color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .05em; }
+    #detail .card-side { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; margin-top: 8px; }
+    #detail .card-photo { width: 100%; height: auto; aspect-ratio: 16 / 10; }
+
   /* Phone layout: the comparison table becomes one card per town. */
   @media (max-width: 600px) {
     body { font-size: 15px; }
@@ -136,8 +145,8 @@
     .zoom button { width: 44px; height: 44px; }
     .tip { width: 200px; }
     .tip.has-photo { width: auto; }
-    .tip .card-top { flex-direction: column; }
-    .tip .card-fig { flex: none; width: 100%; }
+    .tip.has-photo { display: block; }
+    .tip .card-side { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; margin-top: 8px; }
     .tip .card-photo { width: 100%; height: auto; aspect-ratio: 16 / 10; }
     .pt text { display: none; }   /* phones: tap a dot for details; the table cards show every figure */
   }
@@ -407,15 +416,15 @@ const showTip = (t, cx, cy) => {
     dl.append(dt, dd);
   });
   const p = document.createElement("p"); p.style.margin = "6px 0 0"; p.textContent = t.note;
-  const top = document.createElement("div"); top.className = "card-top";
-  top.appendChild(cm);
+  const main = document.createElement("div"); main.className = "card-main";
+  main.append(h, cm, dl, p);
+  tip.appendChild(main);
   if (ph) {
-    const fig = document.createElement("div"); fig.className = "card-fig";
-    ph.photos.forEach(pp => { const img = document.createElement("img"); img.className = "card-photo"; img.src = pp.src; img.alt = pp.alt; img.loading = "lazy"; fig.appendChild(img); });
+    const side = document.createElement("div"); side.className = "card-side";
+    ph.photos.forEach(pp => { const img = document.createElement("img"); img.className = "card-photo"; img.src = pp.src; img.alt = pp.alt; img.loading = "lazy"; side.appendChild(img); });
     const cr = document.createElement("p"); cr.className = "credit"; cr.textContent = ph.credit;
-    fig.appendChild(cr); top.appendChild(fig);
+    side.appendChild(cr); tip.appendChild(side);
   }
-  tip.append(h, top, dl, p);
   // Phones: show the town in the panel below the map instead of a floating tooltip.
   if (isPhone()) {
     detail.replaceChildren(...tip.childNodes);
