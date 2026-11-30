@@ -450,7 +450,10 @@ function highlightPin(p, on) {
   p.g.classList.toggle("hl", on);   // CSS handles the ring; SVG attributes can't read var(--fg)
   if (on) p.g.parentNode.appendChild(p.g);   // bring to front
 }
-TOWNS.forEach(t => {
+// Table order follows decision status: current choice, backups, rejected, then new towns. Ties keep the TOWNS order.
+const STATUS_ORDER = [/^Current choice/, /^Backup/, /^Expensive backup/, /^Rejected; finalist/, /^Rejected$/, /^Not shortlisted/, /^New, first pass/, /^New, school/];
+const statusRank = s => { const i = STATUS_ORDER.findIndex(re => re.test(s)); return i === -1 ? STATUS_ORDER.length : i; };
+[...TOWNS].sort((a, b) => statusRank(a.status) - statusRank(b.status)).forEach(t => {
   const tr = document.createElement("tr");
   [`${t.name}, ${t.state}`, `${t.time} min`, t.rent, t.cost, t.school, t.status].forEach((txt, i) => {
     const td = document.createElement("td");
