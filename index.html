@@ -44,6 +44,7 @@
   .detail dd { margin: 0; font-variant-numeric: tabular-nums; }
   .pt { cursor: pointer; outline: none; }
   .pt:focus-visible circle, .pt:hover circle { stroke: var(--fg); stroke-width: 2.5; }
+  .pt.hl circle { stroke: var(--fg); stroke-width: 3; }
   .legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 10px 0 0; color: var(--muted); font-size: 12px; }
   .legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: -1px; background: var(--c); }
   .legend .sq::before { border-radius: 2px; background: var(--manh); }
@@ -363,8 +364,7 @@ TOWNS.forEach(t => {
 const rows = document.getElementById("rows");
 function highlightPin(p, on) {
   if (!p) return;
-  p.circle.setAttribute("stroke", on ? "var(--fg)" : "var(--bg)");
-  p.circle.setAttribute("stroke-width", on ? 3 : 1.5);
+  p.g.classList.toggle("hl", on);   // CSS handles the ring; SVG attributes can't read var(--fg)
   if (on) p.g.parentNode.appendChild(p.g);   // bring to front
 }
 TOWNS.forEach(t => {
