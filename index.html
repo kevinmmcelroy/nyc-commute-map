@@ -329,6 +329,7 @@ const showTip = (t, cx, cy) => {
   [["Commute", `${t.time} min one-way`], ["Life fit", fitText(t)], ["To LGA", ap.lga || "n/a"], ["To EWR", ap.ewr || "n/a"], ["4BR rent", t.rent], ["vs La Grange", t.cost], ["School", t.school], ["Status", t.status]].forEach(([k, v]) => {
     const dt = document.createElement("dt"); dt.textContent = k;
     const dd = document.createElement("dd"); dd.textContent = v;
+    if (k === "Commute") dd.style.color = colorOf(t.tier);
     dl.append(dt, dd);
   });
   const p = document.createElement("p"); p.style.margin = "6px 0 0"; p.textContent = t.note;
@@ -354,7 +355,7 @@ TOWNS.forEach(t => {
   g.appendChild(pc);
   g.appendChild(el("circle", { class: "pin-dot", cx: 0, cy: -10.5, r: 2.4 }));
   TOWN_PINS.push({ t, circle: pc, g });
-  g.appendChild(el("text", { x: t.dx, y: t.dy, fill: "var(--fg)", "font-size": 12, "text-anchor": t.anchor }, `${t.name} · ${t.time}`));
+  g.appendChild(el("text", { x: t.dx, y: t.dy, fill: "var(--fg)", "font-size": 12, "text-anchor": t.anchor }, `${t.name}`));
   MARKERS.push({ g, x, y });
   g.addEventListener("mouseenter", e => showTip(t, e.clientX, e.clientY));
   g.addEventListener("mousemove", e => showTip(t, e.clientX, e.clientY));
@@ -377,7 +378,7 @@ TOWNS.forEach(t => {
   [`${t.name}, ${t.state}`, `${t.time} min`, t.rent, t.cost, t.school, t.status].forEach((txt, i) => {
     const td = document.createElement("td");
     td.dataset.label = ["Town", "Commute", "4BR rent", "Cost delta", "School", "Status"][i];
-    if (i === 1) td.className = "num";
+    if (i === 1) { td.className = "num"; td.style.color = colorOf(t.tier); td.style.fontWeight = "600"; }
     if (i === 0) {
       const dot = document.createElement("span");
       dot.className = "dot";
