@@ -46,7 +46,18 @@
   .pin { stroke: var(--bg); stroke-width: 1.5; }
   .pin-dot { fill: var(--bg); }
   .pt:focus-visible .pin, .pt:hover .pin { stroke: var(--fg); stroke-width: 2.5; }
-  .pt.hl .pin, .pt.hl .pin-dot { transform: scale(1.7); transform-origin: 0 0; }   /* grows from the tip, so the point stays on the town */
+  .pt.hl .pin, .pt.hl .pin-dot { transform: scale(1.7); transform-origin: 0 0; animation: pin-pop .75s ease-out both; }   /* grows from the tip, so the point stays on the town */
+  /* Spring-like pop: overshoots, sags, rocks once, then settles at 1.7x. */
+  @keyframes pin-pop {
+    0%   { transform: scale(1); }
+    30%  { transform: scale(2.05); }
+    48%  { transform: scale(1.45); }
+    64%  { transform: scale(1.88); }
+    80%  { transform: scale(1.6); }
+    91%  { transform: scale(1.74); }
+    100% { transform: scale(1.7); }
+  }
+  @media (prefers-reduced-motion: reduce) { .pt.hl .pin, .pt.hl .pin-dot { animation: none; } }
   .pt.hl .pin { stroke: var(--fg); stroke-width: 2; }
   .legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 10px 0 0; color: var(--muted); font-size: 12px; }
   .legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: -1px; background: var(--c); }
